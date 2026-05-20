@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="favicon.ico">
+    <title>OKSSH - 一键SSH脚本执行器</title>
+    <style>
+        :root {
+            --el-color-primary: #409eff;
+            --el-color-success: #67c23a;
+            --el-color-warning: #e6a23c;
+            --el-color-danger: #f56c6c;
+            --el-color-info: #909399;
+            --el-border-radius-base: 4px;
+            --el-font-size-base: 14px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f7fa;
+            color: #303133;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .container {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 200px;
+            background: #fff;
+            border-right: 1px solid #e4e7ed;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-header {
+            padding: 16px;
+            border-bottom: 1px solid #e4e7ed;
+            font-size: 16px;
+            font-weight: 600;
+            color: #409eff;
+        }
+
+        .sidebar-nav {
+            flex: 1;
+            padding: 8px;
+        }
+
+        .nav-item {
+            padding: 10px 12px;
+            margin-bottom: 4px;
+            border-radius: var(--el-border-radius-base);
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #606266;
+            font-size: 14px;
+        }
+
+        .nav-item:hover {
+            background: #f5f7fa;
+            color: #409eff;
+        }
+
+        .nav-item.active {
+            background: #ecf5ff;
+            color: #409eff;
+        }
+
+        .nav-icon {
+            width: 16px;
+            height: 16px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 16px;
+            overflow-y: auto;
+        }
+
+        .panel {
+            background: #fff;
+            border-radius: var(--el-border-radius-base);
+            border: 1px solid #e4e7ed;
+            margin-bottom: 16px;
+        }
+
+        .panel-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid #e4e7ed;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .panel-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: #303133;
+        }
+
+        .panel-body {
+            padding: 16px;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 12px;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 16px;
+            font-size: 14px;
+            border-radius: var(--el-border-radius-base);
+            border: 1px solid #dcdfe6;
+            background: #fff;
+            color: #606266;
+            cursor: pointer;
+            transition: all 0.2s;
+            gap: 4px;
+        }
+
+        .btn:hover {
+            color: #409eff;
+            border-color: #c6e2ff;
+            background: #ecf5ff;
+        }
+
+        .btn-primary {
+            background: #409eff;
+            border-color: #409eff;
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            background: #66b1ff;
+            border-color: #66b1ff;
+            color: #fff;
+        }
+
+        .btn-success {
+            background: #67c23a;
+            border-color: #67c23a;
+            color: #fff;
+        }
+
+        .btn-success:hover {
+            background: #85ce61;
+            border-color: #85ce61;
+            color: #fff;
+        }
+
+        .btn-danger {
+            background: #f56c6c;
+            border-color: #f56c6c;
+            color: #fff;
+        }
+
+        .btn-danger:hover {
+            background: #f78989;
+            border-color: #f78989;
+            color: #fff;
+        }
+
+        .btn-text {
+            border: none;
+            background: transparent;
+            color: #409eff;
+            padding: 4px 8px;
+        }
+
+        .btn-text:hover {
+            background: transparent;
+            color: #66b1ff;
+        }
+
+        .btn-small {
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .table th,
+        .table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #ebeef5;
+            text-align: left;
+            font-size: 14px;
+        }
+
+        .table th {
+            background: #fafafa;
+            font-weight: 600;
+            color: #606266;
+        }
+
+        .table tr:hover {
+            background: #f5f7fa;
+        }
+
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            font-size: 12px;
+            border-radius: 4px;
+            background: #ecf5ff;
+            color: #409eff;
+        }
+
+        .tag-success {
+            background: #f0f9eb;
+            color: #67c23a;
+        }
+
+        .tag-danger {
+            background: #fef0f0;
+            color: #f56c6c;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: #fff;
+            border-radius: var(--el-border-radius-base);
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .modal-header {
+            padding: 16px;
+            border-bottom: 1px solid #e4e7ed;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-title {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            color: #909399;
+            padding: 0;
+            line-height: 1;
+        }
+
+        .modal-close:hover {
+            color: #606266;
+        }
+
+        .modal-body {
+            padding: 16px;
+        }
+
+        .modal-footer {
+            padding: 12px 16px;
+            border-top: 1px solid #e4e7ed;
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        .form-group {
+            margin-bottom: 14px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            color: #606266;
+            font-size: 14px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #dcdfe6;
+            border-radius: var(--el-border-radius-base);
+            font-size: 14px;
+            transition: border-color 0.2s;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: #409eff;
+        }
+
+        .form-select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #dcdfe6;
+            border-radius: var(--el-border-radius-base);
+            font-size: 14px;
+            background: #fff;
+            cursor: pointer;
+        }
+
+        .form-textarea {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #dcdfe6;
+            border-radius: var(--el-border-radius-base);
+            font-size: 14px;
+            resize: vertical;
+            min-height: 80px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #909399;
+        }
+
+        .empty-icon {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 12px;
+            opacity: 0.5;
+        }
+
+        .empty-text {
+            font-size: 14px;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #303133;
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: var(--el-border-radius-base);
+            z-index: 2000;
+            animation: slideIn 0.3s ease;
+            font-size: 14px;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .hint {
+            font-size: 12px;
+            color: #909399;
+            margin-top: 4px;
+        }
+
+        .card {
+            border: 1px solid #e4e7ed;
+            border-radius: var(--el-border-radius-base);
+            padding: 12px;
+            margin-bottom: 10px;
+            transition: all 0.2s;
+        }
+
+        .card:hover {
+            border-color: #409eff;
+            box-shadow: 0 2px 12px rgba(64, 158, 255, 0.1);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .card-title {
+            font-weight: 600;
+            color: #303133;
+            font-size: 14px;
+        }
+
+        .card-info {
+            font-size: 13px;
+            color: #606266;
+            margin-bottom: 8px;
+        }
+
+        .card-actions {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <div class="sidebar-header">OKSSH</div>
+            <div class="sidebar-nav">
+                <div class="nav-item active" data-view="projects" onclick="switchView('projects')">
+                    <span class="nav-icon">📁</span>
+                    项目管理
+                </div>
+                <div class="nav-item" data-view="servers" onclick="switchView('servers')">
+                    <span class="nav-icon">🖥</span>
+                    服务器管理
+                </div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div id="projects-view">
+                <div class="panel">
+                    <div class="panel-header">
+                        <span class="panel-title">项目列表</span>
+                        <button class="btn btn-primary btn-small" onclick="showModal('project-modal')">
+                            + 新建项目
+                        </button>
+                    </div>
+                    <div id="projects-list" class="panel-body card-grid"></div>
+                </div>
+            </div>
+
+            <div id="servers-view" class="hidden">
+                <div class="panel">
+                    <div class="panel-header">
+                        <span class="panel-title">服务器列表</span>
+                        <button class="btn btn-primary btn-small" onclick="showModal('server-modal')">
+                            + 添加服务器
+                        </button>
+                    </div>
+                    <div id="servers-list" class="panel-body card-grid"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="project-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title" id="project-modal-title">新建项目</span>
+                <button class="modal-close" onclick="hideModal('project-modal')">×</button>
+            </div>
+            <form id="project-form" onsubmit="saveProject(event)">
+                <div class="modal-body">
+                    <input type="hidden" id="project-id">
+                    <div class="form-group">
+                        <label class="form-label">项目名称 *</label>
+                        <input type="text" id="project-name" class="form-input" required placeholder="例如: 生产环境日志">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">选择服务器 *</label>
+                        <select id="project-server" class="form-select" required>
+                            <option value="">请先添加服务器</option>
+                        </select>
+                        <p class="hint">需要先添加服务器</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">执行脚本 *</label>
+                        <textarea id="project-script" class="form-textarea" placeholder="例如: tail -f /var/log/nginx/access.log"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">项目描述</label>
+                        <input type="text" id="project-description" class="form-input" placeholder="可选的项目描述">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" onclick="hideModal('project-modal')">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="server-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title" id="server-modal-title">添加服务器</span>
+                <button class="modal-close" onclick="hideModal('server-modal')">×</button>
+            </div>
+            <form id="server-form" onsubmit="saveServer(event)">
+                <div class="modal-body">
+                    <input type="hidden" id="server-id">
+                    <div class="form-group">
+                        <label class="form-label">服务器名称 *</label>
+                        <input type="text" id="server-name" class="form-input" required placeholder="例如: 生产服务器-01">
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">主机地址 *</label>
+                            <input type="text" id="server-host" class="form-input" required placeholder="192.168.1.100">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">端口</label>
+                            <input type="number" id="server-port" class="form-input" value="22" placeholder="22">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">用户名 *</label>
+                        <input type="text" id="server-username" class="form-input" required placeholder="root">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">认证方式</label>
+                        <select id="server-auth-type" class="form-select" onchange="toggleAuthFields()">
+                            <option value="password">密码认证</option>
+                            <option value="key">SSH 密钥认证</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="password-field">
+                        <label class="form-label">密码</label>
+                        <input type="password" id="server-password" class="form-input" placeholder="服务器密码">
+                    </div>
+                    <div class="form-group hidden" id="key-field">
+                        <label class="form-label">私钥内容</label>
+                        <textarea id="server-private-key" class="form-textarea" placeholder="-----BEGIN RSA PRIVATE KEY-----
+-----END RSA PRIVATE KEY-----"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" onclick="hideModal('server-modal')">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script>
+        let servers = [];
+        let projects = [];
+
+        async function loadData() {
+            try {
+                const [serversRes, projectsRes] = await Promise.all([
+                    fetch('/api/servers'),
+                    fetch('/api/projects')
+                ]);
+                servers = await serversRes.json();
+                projects = await projectsRes.json();
+                renderServers();
+                renderProjects();
+                updateServerSelect();
+            } catch (error) {
+                showToast('加载数据失败: ' + error.message);
+            }
+        }
+
+        function renderServers() {
+            const container = document.getElementById('servers-list');
+            
+            if (servers.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">🖥</div>
+                        <p class="empty-text">暂无服务器，点击上方按钮添加</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = servers.map(server => `
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">${escapeHtml(server.name)}</span>
+                        <span class="tag">${server.host}:${server.port || 22}</span>
+                    </div>
+                    <div class="card-info">
+                        <div>用户: ${server.username}</div>
+                        <div>认证: <span class="tag ${server.authType === 'password' ? 'tag-success' : ''}">${server.authType === 'password' ? '密码' : '密钥'}</span></div>
+                    </div>
+                    <div class="card-actions">
+                        <button class="btn btn-small" onclick="editServer('${server.id}')">编辑</button>
+                        <button class="btn btn-small" style="color: #f56c6c;" onclick="deleteServer('${server.id}')">删除</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderProjects() {
+            const container = document.getElementById('projects-list');
+            
+            if (projects.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">📁</div>
+                        <p class="empty-text">暂无项目，点击上方按钮创建</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = projects.map(project => {
+                const server = servers.find(s => s.id === project.serverId);
+                const serverName = server ? server.name : '未知服务器';
+                
+                return `
+                    <div class="card" ondblclick="openProject('${project.id}')">
+                        <div class="card-header">
+                            <span class="card-title">${escapeHtml(project.name)}</span>
+                            <span class="tag">${escapeHtml(serverName)}</span>
+                        </div>
+                        <div class="card-info">
+                            <code style="background: #f5f7fa; padding: 2px 6px; border-radius: 3px; font-size: 12px; white-space: nowrap; display: block; width: 100%; overflow: hidden;">${escapeHtml(project.script.substring(0, 50))}${project.script.length > 50 ? '...' : ''}</code>
+                            ${project.description ? `<div style="margin-top: 4px; color: #909399;">${escapeHtml(project.description)}</div>` : ''}
+                        </div>
+                        <div class="card-actions">
+                            <button class="btn btn-primary btn-small" onclick="openProject('${project.id}')">打开</button>
+                            <button class="btn btn-small" onclick="editProject('${project.id}')">编辑</button>
+                            <button class="btn btn-small" style="color: #f56c6c;" onclick="deleteProject('${project.id}')">删除</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateServerSelect() {
+            const select = document.getElementById('project-server');
+            if (servers.length === 0) {
+                select.innerHTML = '<option value="">请先添加服务器</option>';
+            } else {
+                select.innerHTML = '<option value="">选择服务器</option>' +
+                    servers.map(server => `<option value="${server.id}">${server.name} (${server.host})</option>`).join('');
+            }
+        }
+
+        function switchView(view) {
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+            document.querySelector(`[data-view="${view}"]`).classList.add('active');
+            
+            document.getElementById('projects-view').classList.toggle('hidden', view !== 'projects');
+            document.getElementById('servers-view').classList.toggle('hidden', view !== 'servers');
+        }
+
+        function showModal(modalId) {
+            document.getElementById(modalId).classList.add('active');
+        }
+
+        function hideModal(modalId) {
+            document.getElementById(modalId).classList.remove('active');
+            document.getElementById(modalId.replace('-modal', '-form')).reset();
+            document.getElementById(modalId.replace('-modal', '-id')).value = '';
+        }
+
+        function toggleAuthFields() {
+            const authType = document.getElementById('server-auth-type').value;
+            document.getElementById('password-field').classList.toggle('hidden', authType !== 'password');
+            document.getElementById('key-field').classList.toggle('hidden', authType !== 'key');
+        }
+
+        async function saveServer(event) {
+            event.preventDefault();
+            
+            const server = {
+                id: document.getElementById('server-id').value || '',
+                name: document.getElementById('server-name').value,
+                host: document.getElementById('server-host').value,
+                port: parseInt(document.getElementById('server-port').value) || 22,
+                username: document.getElementById('server-username').value,
+                authType: document.getElementById('server-auth-type').value,
+                password: document.getElementById('server-password').value,
+                privateKey: document.getElementById('server-private-key').value
+            };
+
+            try {
+                const res = await fetch('/api/servers', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(server)
+                });
+                
+                if (res.ok) {
+                    servers = await fetch('/api/servers').then(r => r.json());
+                    renderServers();
+                    updateServerSelect();
+                    hideModal('server-modal');
+                    showToast('服务器保存成功');
+                }
+            } catch (error) {
+                showToast('保存失败: ' + error.message);
+            }
+        }
+
+        function editServer(serverId) {
+            const server = servers.find(s => s.id === serverId);
+            if (!server) return;
+
+            document.getElementById('server-modal-title').textContent = '编辑服务器';
+            document.getElementById('server-id').value = server.id;
+            document.getElementById('server-name').value = server.name;
+            document.getElementById('server-host').value = server.host;
+            document.getElementById('server-port').value = server.port || 22;
+            document.getElementById('server-username').value = server.username;
+            document.getElementById('server-auth-type').value = server.authType || 'password';
+            document.getElementById('server-password').value = server.password || '';
+            document.getElementById('server-private-key').value = server.privateKey || '';
+            
+            toggleAuthFields();
+            showModal('server-modal');
+        }
+
+        async function deleteServer(serverId) {
+            if (!confirm('确定要删除这个服务器吗？')) return;
+            
+            try {
+                await fetch(`/api/servers?id=${serverId}`, { method: 'DELETE' });
+                servers = servers.filter(s => s.id !== serverId);
+                renderServers();
+                updateServerSelect();
+                showToast('服务器已删除');
+            } catch (error) {
+                showToast('删除失败: ' + error.message);
+            }
+        }
+
+        async function saveProject(event) {
+            event.preventDefault();
+            
+            const project = {
+                id: document.getElementById('project-id').value || '',
+                name: document.getElementById('project-name').value,
+                serverId: document.getElementById('project-server').value,
+                script: document.getElementById('project-script').value,
+                description: document.getElementById('project-description').value
+            };
+
+            if (!project.serverId) {
+                showToast('请选择服务器');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/projects', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(project)
+                });
+                
+                if (res.ok) {
+                    projects = await fetch('/api/projects').then(r => r.json());
+                    renderProjects();
+                    hideModal('project-modal');
+                    showToast('项目保存成功');
+                }
+            } catch (error) {
+                showToast('保存失败: ' + error.message);
+            }
+        }
+
+        function editProject(projectId) {
+            const project = projects.find(p => p.id === projectId);
+            if (!project) return;
+
+            document.getElementById('project-modal-title').textContent = '编辑项目';
+            document.getElementById('project-id').value = project.id;
+            document.getElementById('project-name').value = project.name;
+            document.getElementById('project-server').value = project.serverId;
+            document.getElementById('project-script').value = project.script;
+            document.getElementById('project-description').value = project.description || '';
+            
+            showModal('project-modal');
+        }
+
+        async function deleteProject(projectId) {
+            if (!confirm('确定要删除这个项目吗？')) return;
+            
+            try {
+                await fetch(`/api/projects?id=${projectId}`, { method: 'DELETE' });
+                projects = projects.filter(p => p.id !== projectId);
+                renderProjects();
+                showToast('项目已删除');
+            } catch (error) {
+                showToast('删除失败: ' + error.message);
+            }
+        }
+
+        function openProject(projectId) {
+            window.open(`/terminal.html?id=${projectId}`, '_blank');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text.replace(/\n/g, '\\n');
+            return div.innerHTML;
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2500);
+        }
+
+        document.addEventListener('DOMContentLoaded', loadData);
+    </script>
+</body>
+</html>

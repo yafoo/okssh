@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="favicon.ico">
+    <title>项目终端 - OKSSH</title>
+    <link rel="stylesheet" href="xterm.min.css">
+    <style>
+        :root {
+            --el-color-primary: #409eff;
+            --el-color-success: #67c23a;
+            --el-color-danger: #f56c6c;
+            --el-border-radius-base: 4px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            font-size: 14px;
+        }
+
+        .header {
+            background: #252526;
+            padding: 10px 16px;
+            border-bottom: 1px solid #3e3e42;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .project-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: #569cd6;
+        }
+
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: #9e9e9e;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #808080;
+        }
+
+        .status-dot.connected {
+            background: #67c23a;
+        }
+
+        .status-dot.connecting {
+            background: #e6a23c;
+            animation: pulse 1s infinite;
+        }
+
+        .status-dot.error {
+            background: #f56c6c;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 16px;
+            font-size: 14px;
+            border-radius: var(--el-border-radius-base);
+            border: 1px solid #dcdfe6;
+            background: #fff;
+            color: #606266;
+            cursor: pointer;
+            transition: all 0.2s;
+            gap: 4px;
+        }
+
+        .btn:hover {
+            color: #409eff;
+            border-color: #c6e2ff;
+            background: #ecf5ff;
+        }
+
+        .btn-primary {
+            background: #409eff;
+            border-color: #409eff;
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            background: #66b1ff;
+            border-color: #66b1ff;
+            color: #fff;
+        }
+
+        .btn-danger {
+            background: #f56c6c;
+            border-color: #f56c6c;
+            color: #fff;
+        }
+
+        .btn-danger:hover {
+            background: #f78989;
+            border-color: #f78989;
+            color: #fff;
+        }
+
+        .btn-small {
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .terminal-wrapper {
+            flex: 1;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #terminal {
+            flex: 1;
+            background: #1e1e1e;
+        }
+
+        .info-panel {
+            padding: 16px;
+            max-width: 600px;
+            min-width: 320px;
+            margin: 0 auto;
+        }
+
+        .info-card {
+            background: #252526;
+            border: 1px solid #3e3e42;
+            border-radius: var(--el-border-radius-base);
+            margin-bottom: 12px;
+        }
+
+        .info-card-header {
+            padding: 10px 14px;
+            border-bottom: 1px solid #3e3e42;
+            font-weight: 600;
+            color: #569cd6;
+            font-size: 14px;
+        }
+
+        .info-row {
+            display: flex;
+            padding: 8px 14px;
+            border-bottom: 1px solid #3e3e42;
+            font-size: 13px;
+        }
+
+        .info-row:last-child {
+            border-bottom: none;
+        }
+
+        .info-label {
+            width: 80px;
+            color: #9cdcfe;
+            flex-shrink: 0;
+        }
+
+        .info-value {
+            color: #ce9178;
+            font-family: 'Consolas', 'Courier New', monospace;
+            word-break: break-all;
+        }
+
+        .script-preview {
+            background: #1e1e1e;
+            border-radius: var(--el-border-radius-base);
+            padding: 12px;
+            margin: 10px 14px 14px;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 13px;
+            color: #6a9955;
+            white-space: pre-wrap;
+            border: 1px solid #3e3e42;
+            word-break: break-all;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+
+        .error-box {
+            background: #5a1d1d;
+            border: 1px solid #c42b1c;
+            border-radius: var(--el-border-radius-base);
+            padding: 14px;
+            margin: 12px 0;
+            color: #f48771;
+            font-size: 13px;
+        }
+
+        .error-box-title {
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px 20px;
+            color: #9e9e9e;
+        }
+
+        .spinner {
+            width: 32px;
+            height: 32px;
+            border: 3px solid #3e3e42;
+            border-top-color: #569cd6;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 12px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .xterm {
+            height: 100%;
+            padding: 4px;
+        }
+
+        .xterm-viewport {
+            overflow-y: auto !important;
+        }
+
+        .quick-actions {
+            padding: 0 16px 16px;
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <span class="project-name" id="project-name">加载中...</span>
+            <div class="connection-status">
+                <span class="status-dot" id="status-dot"></span>
+                <span id="status-text">等待连接</span>
+            </div>
+        </div>
+        <div class="controls hidden" id="controls">
+            <button class="btn btn-small" id="reconnect-btn" onclick="reconnect()">重连</button>
+            <button class="btn btn-small btn-danger" id="disconnect-btn" onclick="disconnect()" disabled>断开</button>
+            <button class="btn btn-small btn-primary" id="connect-btn" onclick="connect()">连接</button>
+        </div>
+    </div>
+
+    <div id="connection-panel" class="info-panel">
+        <div class="info-card">
+            <div class="info-card-header">项目信息</div>
+            <div class="info-row">
+                <span class="info-label">项目</span>
+                <span class="info-value" id="info-project-name">-</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">服务器</span>
+                <span class="info-value" id="info-server-name">-</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">地址</span>
+                <span class="info-value" id="info-host">-</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">端口</span>
+                <span class="info-value" id="info-port">22</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">用户</span>
+                <span class="info-value" id="info-username">-</span>
+            </div>
+            <div class="script-preview" id="info-script">-</div>
+        </div>
+
+        <div id="error-container"></div>
+
+        <div class="quick-actions">
+            <button class="btn btn-small btn-primary" onclick="connect()">连接到服务器</button>
+        </div>
+    </div>
+
+    <div id="terminal-container" class="terminal-wrapper hidden">
+        <div id="terminal"></div>
+    </div>
+
+    <div id="loading" class="loading hidden">
+        <div class="spinner"></div>
+        <p>正在加载项目信息...</p>
+    </div>
+
+    <script src="xterm.min.js"></script>
+    <script src="xterm-addon-fit.min.js"></script>
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const projectId = urlParams.get('id');
+
+        let projectData = null;
+        let serverData = null;
+        let ws = null;
+        let terminal = null;
+        let fitAddon = null;
+        let connId = null;
+
+        // 全局变量用于脚本执行
+        let scriptLines = [];
+        let currentLineIndex = 0;
+        let isExecutingScript = false;
+        let outputBuffer = '';
+        let promptDetected = false;
+        let serverOS = 'unknown'; // 服务器操作系统类型: 'linux', 'windows', 'unknown'
+
+        async function loadProjectData() {
+            if (!projectId) {
+                showError('项目ID不存在');
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/project/${projectId}`);
+                if (!res.ok) {
+                    throw new Error('项目不存在');
+                }
+
+                const data = await res.json();
+                projectData = data.project;
+                serverData = data.server;
+
+                if (!projectData || !serverData) {
+                    throw new Error('项目或服务器数据不完整');
+                }
+
+                document.getElementById('project-name').textContent = projectData.name;
+                document.getElementById('info-project-name').textContent = projectData.name;
+                document.getElementById('info-server-name').textContent = serverData.name;
+                document.getElementById('info-host').textContent = serverData.host + ':' + (serverData.port || 22);
+                document.getElementById('info-port').textContent = serverData.port || 22;
+                document.getElementById('info-username').textContent = serverData.username;
+                document.getElementById('info-script').textContent = projectData.script;
+                document.title = `${projectData.name} - OKSSH`;
+
+            } catch (error) {
+                showError('加载项目信息失败: ' + error.message);
+            }
+        }
+
+        async function connect() {
+            if (!serverData) {
+                showError('服务器信息不可用');
+                return;
+            }
+
+            setStatus('connecting', '正在连接...');
+            document.getElementById('connect-btn').disabled = true;
+            clearError();
+
+            try {
+                ws = new WebSocket(`ws://${window.location.host}/ws`);
+
+                ws.onopen = () => {
+                    ws.send(JSON.stringify({
+                        type: 'connect',
+                        data: {
+                            serverId: serverData.id,
+                            projectId: projectData.id
+                        }
+                    }));
+                };
+
+                ws.onmessage = (event) => {
+                    const msg = JSON.parse(event.data);
+                    handleMessage(msg);
+                };
+
+                ws.onerror = (error) => {
+                    setStatus('error', '连接错误');
+                    showError('WebSocket 连接错误');
+                    document.getElementById('connect-btn').disabled = false;
+                };
+
+                ws.onclose = () => {
+                    if (connId) {
+                        setStatus('', '连接已关闭');
+                        if (terminal) {
+                            terminal.writeln('\r\n\x1b[33m[连接已关闭]\x1b[0m');
+                        }
+                    }
+                    document.getElementById('connect-btn').disabled = false;
+                };
+
+            } catch (error) {
+                setStatus('error', '连接失败');
+                showError('连接失败: ' + error.message);
+                document.getElementById('connect-btn').disabled = false;
+            }
+        }
+
+        function handleMessage(msg) {
+            switch (msg.type) {
+                case 'connected':
+                    connId = msg.data.connId;
+                    setStatus('connected', '已连接');
+                    initializeTerminal();
+                    
+                    // 如果有脚本，开始执行
+                    if (projectData && projectData.script) {
+                        startScriptExecution(projectData.script);
+                    }
+                    break;
+
+                case 'output':
+                    if (terminal) {
+                        const output = msg.data.output;
+                        terminal.write(output);
+                        
+                        // 如果正在执行脚本，检测提示符
+                        if (isExecutingScript) {
+                            outputBuffer += output;
+                            checkForPrompt();
+                        }
+                    }
+                    break;
+
+                case 'error':
+                    setStatus('error', '错误');
+                    showError(msg.data.message);
+                    document.getElementById('connect-btn').disabled = false;
+                    break;
+            }
+        }
+
+        // 开始执行脚本
+        function startScriptExecution(script) {
+            // 按行拆分并过滤空行
+            scriptLines = script.split('\n')
+                .map(line => line.trim())
+                .filter(line => line.length > 0);
+            
+            if (scriptLines.length === 0) {
+                return;
+            }
+
+            currentLineIndex = 0;
+            isExecutingScript = true;
+            outputBuffer = '';
+            promptDetected = false;
+
+            sendNextCommand();
+        }
+
+        // 发送下一条命令
+        function sendNextCommand() {
+            if(serverOS === 'unknown') {
+                // return setTimeout(() => {
+                //     sendNextCommand();
+                // }, 500);
+                return;
+            }
+            if (currentLineIndex >= scriptLines.length) {
+                // 所有命令执行完毕
+                isExecutingScript = false;
+                return;
+            }
+
+            const command = scriptLines[currentLineIndex];
+            
+            // 根据操作系统类型选择换行符
+            let lineEnding = '\n'; // Linux 默认使用 \n
+            if (serverOS === 'windows') {
+                lineEnding = '\r\n'; // Windows 使用 \r\n
+            }
+            
+            console.log(`执行命令 ${currentLineIndex + 1}/${scriptLines.length}: ${command} [${serverOS}]`);
+            
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: 'input',
+                    data: { data: command + lineEnding }
+                }));
+                
+                currentLineIndex++;
+                promptDetected = false;
+                outputBuffer = '';
+            }
+        }
+
+        // 清理 ANSI 转义序列
+        function stripAnsiCodes(text) {
+            // ANSI 转义序列正则表达式
+            // 匹配 ESC [ ... m (颜色/样式)
+            // 匹配 ESC [ ... H/f (光标位置)
+            // 匹配 ESC [ ... J/K (清除屏幕)
+            // 匹配其他控制序列
+            const ansiRegex = /\x1b\[[0-9;]*[a-zA-Z]/g;
+            return text.replace(ansiRegex, '');
+        }
+
+        // 检测提示符（使用全局 outputBuffer 进行检测）
+        function checkForPrompt() {
+            // 清理 ANSI 转义序列后再进行检测
+            const cleanBuffer = stripAnsiCodes(outputBuffer);
+            
+            // Linux/Unix 提示符模式
+            const linuxPatterns = [
+                /\$ $/,                    // bash 普通用户: $ 
+                /# $/,                     // bash root 用户: # 
+                /> $/,                     // 某些自定义提示符
+                /\$\s$/,                   // $ 后可能有空格
+                /#\s$/,                    // # 后可能有空格
+                /~\$ $/,                   // 带路径的提示符: ~$ 
+                /~\$\s$/,                  // 带路径的提示符
+                /\]0;.*\$ $/,              // 带标题的提示符
+                /\]0;.*#\s?$/,             // 带标题的 root 提示符
+            ];
+
+            // Windows 提示符模式
+            const windowsPatterns = [
+                /[A-Z]:\\[^>]*>\s?$/,      // CMD: C:\>、D:\path> 等
+                /[A-Z]:\\[^>]*>\s$/,       // CMD: C:\> (带空格)
+                /PS [A-Z]:\\[^>]*>\s?$/,   // PowerShell: PS C:\>、PS D:\path> 等
+                /PS [A-Z]:\\[^>]*>\s$/,    // PowerShell: PS C:\> (带空格)
+            ];
+
+            let detected = false;
+
+            // 先检查 Linux 提示符
+            if (serverOS === 'unknown' || serverOS === 'linux') {
+                for (const pattern of linuxPatterns) {
+                    if (pattern.test(cleanBuffer)) {
+                        if (serverOS === 'unknown') {
+                            serverOS = 'linux';
+                            console.log('检测到 Linux 服务器');
+                        }
+                        promptDetected = true;
+                        detected = true;
+                        break;
+                    }
+                }
+            }
+
+            // 再检查 Windows 提示符
+            if (!detected && (serverOS === 'unknown' || serverOS === 'windows')) {
+                for (const pattern of windowsPatterns) {
+                    if (pattern.test(cleanBuffer)) {
+                        if (serverOS === 'unknown') {
+                            serverOS = 'windows';
+                            console.log('检测到 Windows 服务器');
+                        }
+                        promptDetected = true;
+                        detected = true;
+                        break;
+                    }
+                }
+            }
+
+            // 如果检测到提示符，发送下一条命令
+            if (promptDetected) {
+                    if (isExecutingScript && promptDetected) {
+                        sendNextCommand();
+                    }
+            }
+
+            // 限制缓冲区大小，避免内存泄漏
+            if (outputBuffer.length > 10000) {
+                outputBuffer = outputBuffer.slice(-5000);
+            }
+        }
+
+        function initializeTerminal() {
+            if (terminal) {
+                terminal.dispose();
+                terminal = null;
+                fitAddon = null;
+            }
+            
+            document.getElementById('connection-panel').classList.add('hidden');
+            document.getElementById('error-container').innerHTML = '';
+            document.getElementById('terminal-container').classList.remove('hidden');
+
+            terminal = new Terminal({
+                cursorBlink: true,
+                fontSize: 12,
+                fontFamily: '"Cascadia Code", "Fira Code", Consolas, "Courier New", monospace',
+                theme: {
+                    background: '#1e1e1e',
+                    foreground: '#d4d4d4',
+                    cursor: '#aeafad',
+                    selection: {
+                        background: '#264f78'
+                    },
+                    black: '#1e1e1e',
+                    red: '#f14c4c',
+                    green: '#4ec9b0',
+                    yellow: '#dcdcaa',
+                    blue: '#569cd6',
+                    magenta: '#c586c0',
+                    cyan: '#9cdcfe',
+                    white: '#d4d4d4',
+                    brightBlack: '#545454',
+                    brightRed: '#f14c4c',
+                    brightGreen: '#4ec9b0',
+                    brightYellow: '#dcdcaa',
+                    brightBlue: '#569cd6',
+                    brightMagenta: '#c586c0',
+                    brightCyan: '#9cdcfe',
+                    brightWhite: '#ffffff'
+                },
+                scrollback: 10000,
+                allowProposedApi: true
+            });
+
+            fitAddon = new FitAddon.FitAddon();
+            terminal.loadAddon(fitAddon);
+            terminal.open(document.getElementById('terminal'));
+            fitAddon.fit();
+
+            terminal.onData((data) => {
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({
+                        type: 'input',
+                        data: { data: data }
+                    }));
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                if (fitAddon) {
+                    fitAddon.fit();
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify({
+                            type: 'resize',
+                            data: {
+                                cols: terminal.cols,
+                                rows: terminal.rows
+                            }
+                        }));
+                    }
+                }
+            });
+
+            setTimeout(() => {
+                if (fitAddon) {
+                    fitAddon.fit();
+                }
+            }, 100);
+
+            terminal.writeln('\x1b[36m╔══════════════════════════════════════╗\x1b[0m');
+            terminal.writeln('\x1b[32m║ 连接成功\x1b[0m');
+            terminal.writeln(`\x1b[33m║ 服务器:\x1b[0m ${serverData.name}`);
+            terminal.writeln(`\x1b[33m║ 地址:\x1b[0m \x1b[36m${serverData.host}\x1b[0m`);
+            terminal.writeln(`\x1b[33m║ 项目:\x1b[0m ${projectData.name}`);
+            terminal.writeln('\x1b[36m╚══════════════════════════════════════╝\x1b[0m');
+            terminal.writeln('');
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.send(JSON.stringify({ type: 'disconnect' }));
+                ws.close();
+                ws = null;
+            }
+            connId = null;
+            
+            if (terminal) {
+                terminal.writeln('\r\n\x1b[31m[已断开连接]\x1b[0m');
+            }
+            
+            setStatus('', '已断开');
+            document.getElementById('connect-btn').disabled = false;
+        }
+
+        function reconnect() {
+            disconnect();
+            setTimeout(() => {
+                document.getElementById('error-container').innerHTML = '';
+                connect();
+            }, 300);
+        }
+
+        function setStatus(status, text) {
+            const dot = document.getElementById('status-dot');
+            const statusText = document.getElementById('status-text');
+            const controls = document.getElementById('controls');
+            const disconnectBtn = document.getElementById('disconnect-btn');
+            const connectBtn = document.getElementById('connect-btn');
+            
+            dot.className = 'status-dot ' + status;
+            statusText.textContent = text;
+            
+            if (status === 'connected') {
+                controls.classList.remove('hidden');
+                disconnectBtn.disabled = false;
+                connectBtn.disabled = true;
+            } else if (status === 'connecting') {
+                controls.classList.remove('hidden');
+                disconnectBtn.disabled = true;
+                connectBtn.disabled = true;
+            } else {
+                controls.classList.remove('hidden');
+                disconnectBtn.disabled = true;
+                connectBtn.disabled = false;
+            }
+        }
+
+        function showError(message) {
+            const errorContainer = document.getElementById('error-container');
+            errorContainer.innerHTML = `
+                <div class="error-box">
+                    <div class="error-box-title">错误</div>
+                    <div>${message}</div>
+                </div>
+            `;
+        }
+
+        function clearError() {
+            document.getElementById('error-container').innerHTML = '';
+        }
+
+        window.addEventListener('beforeunload', () => {
+            disconnect();
+        });
+
+        window.addEventListener('load', loadProjectData);
+    </script>
+</body>
+</html>
