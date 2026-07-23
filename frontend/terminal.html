@@ -494,12 +494,6 @@
 
         // 发送下一条命令
         function sendNextCommand() {
-            if(serverOS === 'unknown') {
-                // return setTimeout(() => {
-                //     sendNextCommand();
-                // }, 500);
-                return;
-            }
             if (currentLineIndex >= scriptLines.length) {
                 // 所有命令执行完毕
                 isExecutingScript = false;
@@ -509,9 +503,9 @@
             const command = scriptLines[currentLineIndex];
             
             // 根据操作系统类型选择换行符
-            let lineEnding = '\n'; // Linux 默认使用 \n
+            let lineEnding = '\n'; // 默认使用 \n
             if (serverOS === 'windows') {
-                lineEnding = '\r\n'; // Windows 使用 \r\n
+                lineEnding = '\r\n';
             }
             
             console.log(`执行命令 ${currentLineIndex + 1}/${scriptLines.length}: ${command} [${serverOS}]`);
@@ -746,12 +740,23 @@
             }
         }
 
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return String(text).replace(/[&<>"']/g, m => map[m]);
+        }
+
         function showError(message) {
             const errorContainer = document.getElementById('error-container');
             errorContainer.innerHTML = `
                 <div class="error-box">
                     <div class="error-box-title">错误</div>
-                    <div>${message}</div>
+                    <div>${escapeHtml(message)}</div>
                 </div>
             `;
         }

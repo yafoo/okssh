@@ -659,7 +659,7 @@
                             <span class="tag">${escapeHtml(serverName)}</span>
                         </div>
                         <div class="card-info">
-                            <code style="background: #f5f7fa; padding: 2px 6px; border-radius: 3px; font-size: 12px; white-space: nowrap; display: block; width: 100%; overflow: hidden;">${escapeHtml(project.script.substring(0, 50))}${project.script.length > 50 ? '...' : ''}</code>
+                            <code style="background: #f5f7fa; padding: 2px 6px; border-radius: 3px; font-size: 12px; white-space: nowrap; display: block; width: 100%; overflow: hidden;">${escapeHtml(project.script.replace(/\n/g, ' ').substring(0, 50))}${project.script.length > 50 ? '...' : ''}</code>
                             ${project.description ? `<div style="margin-top: 4px; color: #909399;">${escapeHtml(project.description)}</div>` : ''}
                         </div>
                         <div class="card-actions">
@@ -837,9 +837,14 @@
         }
 
         function escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text.replace(/\n/g, '\\n');
-            return div.innerHTML;
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return String(text).replace(/[&<>"']/g, m => map[m]);
         }
 
         function showToast(message) {

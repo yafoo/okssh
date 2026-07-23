@@ -1,7 +1,11 @@
 package main
 
 import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -13,6 +17,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -24,7 +29,11 @@ var frontend embed.FS
 
 var upgrader = websocket.Upgrader{
 	CheckOrigin: func(r *http.Request) bool {
-		return true
+		origin := r.Header.Get("Origin")
+		if origin == "" {
+			return true
+		}
+		return strings.Contains(origin, "127.0.0.1") || strings.Contains(origin, "localhost")
 	},
 }
 
@@ -37,6 +46,7 @@ type ServerManager struct {
 	wsConns     map[string]*websocket.Conn
 	wsMutexes   map[string]*sync.Mutex
 	mu          sync.RWMutex
+	connCounter atomic.Int64
 }
 
 type Server struct {
@@ -69,6 +79,85 @@ type Config struct {
 	OpenBrowser bool `json:"openBrowser"`
 }
 
+func generateConnID() string {
+	id := manager.connCounter.Add(1)
+	return fmt.Sprintf("conn_%d", id)
+}
+
+func generateID(prefix string, count int) string {
+	return fmt.Sprintf("%s_%d", prefix, count+1)
+}
+
+func encryptPassword(password string) string {
+	if password == "" {
+		return ""
+	}
+	key := []byte("okssh-encryption-key-32bytes!!!!")
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		log.Printf("创建加密器失败: %v", err)
+		return password
+	}
+
+	aesGCM, err := cipher.NewGCM(block)
+	if err != nil {
+		log.Printf("创建GCM失败: %v", err)
+		return password
+	}
+
+	nonce := make([]byte, aesGCM.NonceSize())
+	if _, err = io.ReadFull(rand.Reader, nonce); err != nil {
+		log.Printf("生成随机数失败: %v", err)
+		return password
+	}
+
+	encrypted := aesGCM.Seal(nonce, nonce, []byte(password), nil)
+	return fmt.Sprintf("%x", encrypted)
+}
+
+func decryptPassword(encrypted string) string {
+	if encrypted == "" {
+		return ""
+	}
+	if !strings.HasPrefix(encrypted, "encrypted:") {
+		return encrypted
+	}
+	encrypted = strings.TrimPrefix(encrypted, "encrypted:")
+
+	key := []byte("okssh-encryption-key-32bytes!!!!")
+	encryptedBytes, err := hex.DecodeString(encrypted)
+	if err != nil {
+		log.Printf("解码加密数据失败: %v", err)
+		return encrypted
+	}
+
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		log.Printf("创建解密器失败: %v", err)
+		return encrypted
+	}
+
+	aesGCM, err := cipher.NewGCM(block)
+	if err != nil {
+		log.Printf("创建GCM失败: %v", err)
+		return encrypted
+	}
+
+	nonceSize := aesGCM.NonceSize()
+	if len(encryptedBytes) < nonceSize {
+		return encrypted
+	}
+
+	nonce, ciphertext := encryptedBytes[:nonceSize], encryptedBytes[nonceSize:]
+	decrypted, err := aesGCM.Open(nil, nonce, ciphertext, nil)
+	if err != nil {
+		log.Printf("解密失败: %v", err)
+		return encrypted
+	}
+
+	return string(decrypted)
+}
+
 func loadConfig() *Config {
 	config := &Config{
 		Port:        defaultPort,
@@ -93,18 +182,6 @@ func loadConfig() *Config {
 	}
 
 	return config
-}
-
-func saveConfig(config *Config) {
-	data, err := json.MarshalIndent(config, "", "  ")
-	if err != nil {
-		log.Printf("序列化配置失败: %v", err)
-		return
-	}
-
-	if err := os.WriteFile(configFile, data, 0644); err != nil {
-		log.Printf("保存配置文件失败: %v", err)
-	}
 }
 
 func main() {
@@ -215,7 +292,10 @@ func loadData() {
 
 	var dataStruct Data
 	if err := json.Unmarshal(data, &dataStruct); err == nil {
+		manager.mu.Lock()
+		defer manager.mu.Unlock()
 		for _, s := range dataStruct.Servers {
+			s.Password = decryptPassword(s.Password)
 			manager.servers[s.ID] = s
 		}
 		for _, p := range dataStruct.Projects {
@@ -225,8 +305,10 @@ func loadData() {
 }
 
 func saveData() {
+	manager.mu.RLock()
 	servers := make([]Server, 0, len(manager.servers))
 	for _, s := range manager.servers {
+		s.Password = "encrypted:" + encryptPassword(s.Password)
 		servers = append(servers, s)
 	}
 
@@ -234,14 +316,22 @@ func saveData() {
 	for _, p := range manager.projects {
 		projects = append(projects, p)
 	}
+	manager.mu.RUnlock()
 
 	data := map[string]interface{}{
 		"servers":  servers,
 		"projects": projects,
 	}
 
-	jsonData, _ := json.MarshalIndent(data, "", "  ")
-	os.WriteFile(dataFile, jsonData, 0644)
+	jsonData, err := json.MarshalIndent(data, "", "  ")
+	if err != nil {
+		log.Printf("序列化数据失败: %v", err)
+		return
+	}
+
+	if err := os.WriteFile(dataFile, jsonData, 0644); err != nil {
+		log.Printf("保存数据失败: %v", err)
+	}
 }
 
 func serveIndex(w http.ResponseWriter, r *http.Request) {
@@ -280,10 +370,14 @@ func handleServers(w http.ResponseWriter, r *http.Request) {
 
 	switch r.Method {
 	case http.MethodGet:
+		manager.mu.RLock()
 		servers := make([]Server, 0, len(manager.servers))
 		for _, s := range manager.servers {
+			s.Password = "******"
+			s.PrivateKey = ""
 			servers = append(servers, s)
 		}
+		manager.mu.RUnlock()
 		json.NewEncoder(w).Encode(servers)
 
 	case http.MethodPost:
@@ -293,12 +387,17 @@ func handleServers(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		manager.mu.Lock()
 		if server.ID == "" {
-			server.ID = fmt.Sprintf("srv_%d", len(manager.servers)+1)
-			manager.servers[server.ID] = server
-		} else {
-			manager.servers[server.ID] = server
+			server.ID = generateID("srv", len(manager.servers))
 		}
+		if server.Password == "******" {
+			if existing, ok := manager.servers[server.ID]; ok {
+				server.Password = existing.Password
+			}
+		}
+		manager.servers[server.ID] = server
+		manager.mu.Unlock()
 
 		saveData()
 		w.WriteHeader(201)
@@ -307,7 +406,9 @@ func handleServers(w http.ResponseWriter, r *http.Request) {
 	case http.MethodDelete:
 		id := r.URL.Query().Get("id")
 		if id != "" {
+			manager.mu.Lock()
 			delete(manager.servers, id)
+			manager.mu.Unlock()
 			saveData()
 		}
 		w.WriteHeader(204)
@@ -319,10 +420,12 @@ func handleProjects(w http.ResponseWriter, r *http.Request) {
 
 	switch r.Method {
 	case http.MethodGet:
+		manager.mu.RLock()
 		projects := make([]Project, 0, len(manager.projects))
 		for _, p := range manager.projects {
 			projects = append(projects, p)
 		}
+		manager.mu.RUnlock()
 		json.NewEncoder(w).Encode(projects)
 
 	case http.MethodPost:
@@ -332,12 +435,12 @@ func handleProjects(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		manager.mu.Lock()
 		if project.ID == "" {
-			project.ID = fmt.Sprintf("proj_%d", len(manager.projects)+1)
-			manager.projects[project.ID] = project
-		} else {
-			manager.projects[project.ID] = project
+			project.ID = generateID("proj", len(manager.projects))
 		}
+		manager.projects[project.ID] = project
+		manager.mu.Unlock()
 
 		saveData()
 		w.WriteHeader(201)
@@ -346,7 +449,9 @@ func handleProjects(w http.ResponseWriter, r *http.Request) {
 	case http.MethodDelete:
 		id := r.URL.Query().Get("id")
 		if id != "" {
+			manager.mu.Lock()
 			delete(manager.projects, id)
+			manager.mu.Unlock()
 			saveData()
 		}
 		w.WriteHeader(204)
@@ -357,13 +462,19 @@ func handleProjectData(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
 	id := r.URL.Path[len("/api/project/"):]
+
+	manager.mu.RLock()
 	project, ok := manager.projects[id]
 	if !ok {
+		manager.mu.RUnlock()
 		http.Error(w, "Project not found", 404)
 		return
 	}
 
 	server, _ := manager.servers[project.ServerID]
+	server.Password = "******"
+	server.PrivateKey = ""
+	manager.mu.RUnlock()
 
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"project": project,
@@ -387,9 +498,9 @@ type SSHCommand struct {
 }
 
 type TerminalResize struct {
-	ConnID int `json:"connId"`
-	Cols   int `json:"cols"`
-	Rows   int `json:"rows"`
+	ConnID string `json:"connId"`
+	Cols   int    `json:"cols"`
+	Rows   int    `json:"rows"`
 }
 
 func handleWebSocket(w http.ResponseWriter, r *http.Request) {
@@ -400,9 +511,12 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.Close()
 
-	connID := fmt.Sprintf("conn_%d", len(manager.wsConns)+1)
+	connID := generateConnID()
+
+	manager.mu.Lock()
 	manager.wsConns[connID] = conn
 	manager.wsMutexes[connID] = &sync.Mutex{}
+	manager.mu.Unlock()
 
 	defer func() {
 		manager.mu.Lock()
@@ -421,6 +535,30 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		delete(manager.wsConns, connID)
 		delete(manager.wsMutexes, connID)
 		manager.mu.Unlock()
+	}()
+
+	conn.SetPongHandler(func(string) error {
+		conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+		return nil
+	})
+
+	go func() {
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				manager.mu.RLock()
+				_, exists := manager.wsConns[connID]
+				manager.mu.RUnlock()
+				if !exists {
+					return
+				}
+				if err := conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+					return
+				}
+			}
+		}
 	}()
 
 	for {
@@ -451,7 +589,10 @@ func handleSSHConnect(conn *websocket.Conn, connID string, data json.RawMessage)
 		return
 	}
 
+	manager.mu.RLock()
 	server, ok := manager.servers[req.ServerID]
+	manager.mu.RUnlock()
+
 	if !ok {
 		sendError(conn, wsMutex, "Server not found")
 		return
@@ -482,6 +623,7 @@ func handleSSHConnect(conn *websocket.Conn, connID string, data json.RawMessage)
 		User:            server.Username,
 		Auth:            authMethods,
 		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+		Timeout:         10 * time.Second,
 	}
 
 	addr := fmt.Sprintf("%s:%d", server.Host, port)
